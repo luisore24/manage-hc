@@ -1,0 +1,76 @@
+spring:
+  application:
+    name: digitization-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5433/insnb_digitalization
+    username: postgres
+    password: root
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 55MB
+
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        concurrency: ${RABBITMQ_MIN_CONCURRENCY:2}
+        max-concurrency: ${RABBITMQ_MAX_CONCURRENCY:4}
+        prefetch: 1
+        acknowledge-mode: auto
+        default-requeue-rejected: false
+
+server:
+  port: 8081
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+ocr:
+  python:
+    base-url: http://localhost:8000
+    connect-timeout: 20s
+    read-timeout: 300s
+
+  conversion:
+    dpi: 200
+    temp-directory: ${OCR_TEMP_DIRECTORY:${java.io.tmpdir}/insnb-ocr}
+
+digitalization:
+  worker-id: ${DIGITALIZATION_WORKER_ID:local-worker}
+
+app:
+  storage:
+    incoming:
+      type: ${STORAGE_INCOMING_TYPE:LOCAL}
+      location: ${STORAGE_INCOMING_LOCATION:./storage/incoming}
+      username: ${STORAGE_INCOMING_USERNAME:}
+      password: ${STORAGE_INCOMING_PASSWORD:}
+      scan-interval: ${STORAGE_INCOMING_SCAN_INTERVAL:10000}
+      stability-check-interval: ${STORAGE_INCOMING_STABILITY_CHECK_INTERVAL:2000}
+
+    source-directory: ${STORAGE_SOURCE_DIRECTORY:./storage/source/originales}
+    processed-directory: ${STORAGE_PROCESSED_DIRECTORY:./storage/processed/historias-clinicas}
+    temporary-directory: ${STORAGE_TEMPORARY_DIRECTORY:./storage/temporary}
+
+logging:
+  level:
+    org.hibernate.SQL: DEBUG
+    org.hibernate.orm.jdbc.bind: TRACE
