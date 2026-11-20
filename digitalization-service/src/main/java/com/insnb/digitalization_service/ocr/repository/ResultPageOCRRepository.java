@@ -17,4 +17,8 @@ public interface ResultPageOCRRepository extends JpaRepository<ResultPageOCR, UU
             Integer pageNumber
     );
 
+    List<ResultPageOCR> findByExecution_Batch_Job_IdOrderByPageNumberAsc(
+            UUID jobId
+    );
+
 }

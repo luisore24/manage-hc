@@ -60,6 +60,9 @@ public class AutomaticDigitalizationServiceImpl implements IAutomaticDigitalizat
         JsonNode configuration =
                 activeConfiguration.getConfiguration();
 
+        Integer pagesToProcess =
+                getRequiredInteger(configuration, "pagesToProcess");
+
         Integer pagesByBatch =
                 getRequiredInteger(configuration, "pagesByBatch");
 
@@ -85,6 +88,12 @@ public class AutomaticDigitalizationServiceImpl implements IAutomaticDigitalizat
             );
         }
 
+        if (pagesToProcess <= 0) {
+            throw new IllegalArgumentException(
+                    "pagesToProcess must be greater than zero"
+            );
+        }
+
         if (pagesByBatch <= 0) {
             throw new IllegalArgumentException(
                     "pagesByBatch must be greater than zero"
@@ -104,7 +113,19 @@ public class AutomaticDigitalizationServiceImpl implements IAutomaticDigitalizat
                 documentRegistrationService.registerDocument(filePath);
 
         // 4. Obtener todas las páginas del documento
-        Integer pagesToProcess = document.getQuantityPage();
+        Integer totalDocumentPages = document.getQuantityPage();
+
+        if (totalDocumentPages == null || totalDocumentPages <= 0) {
+            throw new IllegalStateException(
+                    "The document does not have a valid page count"
+            );
+        }
+
+        if (pagesToProcess > totalDocumentPages) {
+            throw new IllegalArgumentException(
+                    "Configured pagesToProcess cannot exceed the total PDF pages"
+            );
+        }
 
         // 5. Construir trabajo automático
         JobProcess job = new JobProcess();

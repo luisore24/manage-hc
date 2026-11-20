@@ -1,6 +1,7 @@
 package com.insnb.digitalization_service.processing.entity;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.Min;
 import lombok.*;
 
 import java.time.Instant;
@@ -42,6 +43,7 @@ public class ExecutionProcess {
     private BatchProcess batch;
 
     @Column(name = "numero_intento", nullable = false)
+    @Min(1)
     private Integer tryNumber;
 
     @Column(name = "request_id_externo", unique = true, length = 100)

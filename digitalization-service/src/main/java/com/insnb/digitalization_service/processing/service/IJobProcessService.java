@@ -18,4 +18,6 @@ public interface IJobProcessService<T> {
 
     public T save(T jobProcess);
 
+    public void finalizeOCRJob(UUID jobId);
+
 }

@@ -76,6 +76,13 @@ public class ExecutionProcessServiceImpl implements IExecutionProcessService<Exe
     @Override
     @Transactional
     public ExecutionProcess startExecution(UUID executionId, String workerId) {
+
+        if (workerId == null || workerId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "El identificador del worker es obligatorio"
+            );
+        }
+
         ExecutionProcess execution = executionProcessRepository
                 .findById(executionId)
                 .orElseThrow(() -> new IllegalArgumentException(
@@ -127,16 +134,22 @@ public class ExecutionProcessServiceImpl implements IExecutionProcessService<Exe
 
     @Override
     @Transactional
-    public ExecutionProcess failExecution(UUID executionId, String errorMessage) {
+    public ExecutionProcess failExecution(
+            UUID executionId,
+            String errorMessage
+    ) {
+
         ExecutionProcess execution = executionProcessRepository
                 .findById(executionId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Execution not found: " + executionId
                 ));
 
-        if (!"PROCESSING".equals(execution.getStatus())) {
+        if (!"PENDING".equals(execution.getStatus())
+                && !"PROCESSING".equals(execution.getStatus())) {
+
             throw new IllegalStateException(
-                    "Only processing executions can be failed"
+                    "Only pending or processing executions can be failed"
             );
         }
 
@@ -144,9 +157,14 @@ public class ExecutionProcessServiceImpl implements IExecutionProcessService<Exe
 
         execution.setStatus("FAILED");
         execution.setEndDate(endDate);
-        execution.setErrorMessage(errorMessage);
+        execution.setErrorMessage(
+                errorMessage != null && !errorMessage.isBlank()
+                        ? errorMessage
+                        : "Error desconocido durante la ejecución"
+        );
 
         if (execution.getBeginDate() != null) {
+
             execution.setDurationMs(
                     endDate.toEpochMilli()
                             - execution.getBeginDate().toEpochMilli()

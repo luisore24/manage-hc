@@ -38,14 +38,16 @@ public class BatchProcessServiceImpl implements IBatchProcessService<BatchProces
     @Transactional
     public List<BatchProcess> createBatches(JobProcess job) {
 
-        Integer totalPages = job.getPagesToProcess();
-        Integer pagesByBatch = job.getPagesByBatch();
-
         if (job == null || job.getId() == null) {
             throw new IllegalArgumentException(
                     "Job must be persisted before creating batches"
             );
         }
+
+        Integer totalPages = job.getPagesToProcess();
+        Integer pagesByBatch = job.getPagesByBatch();
+
+
 
         if (totalPages == null || totalPages <= 0) {
             throw new IllegalArgumentException(
@@ -117,6 +119,18 @@ public class BatchProcessServiceImpl implements IBatchProcessService<BatchProces
     @Override
     public Optional<BatchProcess> findById(UUID id) {
         return batchProcessRepository.findById(id);
+    }
+
+    @Override
+    @Transactional
+    public boolean claimBatch(UUID batchId) {
+
+        int updatedRows = batchProcessRepository.claimBatch(
+                batchId,
+                Instant.now()
+        );
+
+        return updatedRows == 1;
     }
 
 }

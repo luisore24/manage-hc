@@ -57,4 +57,53 @@ public class FileStorageServiceImpl implements IFileStorageService {
 
         return destination;
     }
+
+    @Override
+    public Path copyToProcessed(Path sourceFile, UUID documentId) throws IOException {
+
+        if (sourceFile == null) {
+            throw new IllegalArgumentException("Source file cannot be null");
+        }
+
+        if (documentId == null) {
+            throw new IllegalArgumentException("Document ID cannot be null");
+        }
+
+        Path source = sourceFile.toAbsolutePath().normalize();
+
+        if (!Files.exists(source) || !Files.isRegularFile(source)) {
+            throw new IllegalArgumentException("Source file does not exist");
+        }
+
+        Path processedDirectory = Path.of(
+                storageProperties.getProcessedDirectory()
+        ).toAbsolutePath().normalize();
+
+        Files.createDirectories(processedDirectory);
+
+        String fileName = "HC_" + documentId + ".pdf";
+
+        Path destination = processedDirectory
+                .resolve(fileName)
+                .normalize();
+
+        if (!destination.getParent().equals(processedDirectory)) {
+            throw new IllegalArgumentException("Invalid processed destination");
+        }
+
+        Files.copy(
+                source,
+                destination,
+                StandardCopyOption.REPLACE_EXISTING
+        );
+
+        if (Files.size(source) != Files.size(destination)) {
+            Files.deleteIfExists(destination);
+            throw new IOException("File copy verification failed");
+        }
+
+        return destination;
+    }
+
+
 }

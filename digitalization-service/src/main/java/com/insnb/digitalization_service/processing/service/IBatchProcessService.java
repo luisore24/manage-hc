@@ -17,4 +17,6 @@ public interface IBatchProcessService<T> {
 
     Optional<T> findById(UUID id);
 
+    boolean claimBatch(UUID batchId);
+
 }

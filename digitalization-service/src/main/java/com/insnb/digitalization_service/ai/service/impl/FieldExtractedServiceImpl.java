@@ -1,8 +1,8 @@
-package com.insnb.digitalization_service.ocr.service.impl;
+package com.insnb.digitalization_service.ai.service.impl;
 
-import com.insnb.digitalization_service.ocr.entity.FieldExtracted;
-import com.insnb.digitalization_service.ocr.repository.FieldExtractedRepository;
-import com.insnb.digitalization_service.ocr.service.IFieldExtractedService;
+import com.insnb.digitalization_service.ai.entity.FieldExtracted;
+import com.insnb.digitalization_service.ai.repository.FieldExtractedRepository;
+import com.insnb.digitalization_service.ai.service.IFieldExtractedService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,4 +43,16 @@ public class FieldExtractedServiceImpl implements IFieldExtractedService<FieldEx
     public List<FieldExtracted> saveAll(List<FieldExtracted> fields) {
         return fieldExtractedRepository.saveAll(fields);
     }
+
+    @Override
+    @Transactional
+    public List<FieldExtracted> replaceByJob(
+            UUID jobId,
+            List<FieldExtracted> fields
+    ) {
+        fieldExtractedRepository.deleteByJobId(jobId);
+
+        return fieldExtractedRepository.saveAll(fields);
+    }
+
 }

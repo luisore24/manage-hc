@@ -37,4 +37,11 @@ public class ResultPageOCRServiceImpl implements IResultPageOCRService<ResultPag
     public List<ResultPageOCR> saveAll(List<ResultPageOCR> results) {
         return resultPageOCRRepository.saveAll(results);
     }
+
+    @Override
+    public List<ResultPageOCR> findByJobId(UUID jobId) {
+        return resultPageOCRRepository
+                .findByExecution_Batch_Job_IdOrderByPageNumberAsc(jobId);
+    }
+
 }
