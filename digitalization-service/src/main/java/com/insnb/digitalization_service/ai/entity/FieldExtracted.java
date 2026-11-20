@@ -1,5 +1,6 @@
-package com.insnb.digitalization_service.ocr.entity;
+package com.insnb.digitalization_service.ai.entity;
 
+import com.insnb.digitalization_service.ocr.entity.ResultPageOCR;
 import com.insnb.digitalization_service.processing.entity.JobProcess;
 import jakarta.persistence.*;
 import lombok.*;

@@ -23,13 +23,18 @@ import java.util.Map;
 import java.util.Objects;
 
 @Component
-@RequiredArgsConstructor
 public class PythonOCRClient {
 
-    @Qualifier("ocrRestClient")
     private final RestClient restClient;
-
     private final ObjectMapper objectMapper;
+
+    public PythonOCRClient(
+            @Qualifier("ocrRestClient") RestClient restClient,
+            ObjectMapper objectMapper
+    ) {
+        this.restClient = restClient;
+        this.objectMapper = objectMapper;
+    }
 
     public BatchOCRResponseDTO processBatch(
             BatchOCRRequestDTO request,

@@ -1,6 +1,7 @@
 package com.insnb.digitalization_service.processing.entity;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.Min;
 import lombok.*;
 
 import java.time.Instant;
@@ -42,15 +43,19 @@ public class BatchProcess {
     private JobProcess job;
 
     @Column(name = "numero_lote", nullable = false)
+    @Min(1)
     private Integer numberBactch;
 
     @Column(name = "pagina_inicial", nullable = false)
+    @Min(1)
     private Integer initialPage;
 
     @Column(name = "pagina_final", nullable = false)
+    @Min(1)
     private Integer finalPage;
 
     @Column(name = "cantidad_paginas", nullable = false)
+    @Min(1)
     private Integer countPage;
 
     @Column(name = "estado", nullable = false, length = 30)

@@ -13,4 +13,6 @@ public interface IResultPageOCRService<T>{
 
     public List<T> saveAll(List<T> results);
 
+    public List<T> findByJobId(UUID jobId);
+
 }

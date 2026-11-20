@@ -1,7 +1,10 @@
-package com.insnb.digitalization_service.ocr.repository;
+package com.insnb.digitalization_service.ai.repository;
 
-import com.insnb.digitalization_service.ocr.entity.FieldExtracted;
+import com.insnb.digitalization_service.ai.entity.FieldExtracted;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.UUID;
@@ -18,5 +21,12 @@ public interface FieldExtractedRepository extends JpaRepository<FieldExtracted, 
     );
 
     List<FieldExtracted> findByResultPageOCR_Id(UUID resultPageOCRId);
+
+    @Modifying
+    @Query("""
+        DELETE FROM FieldExtracted f
+        WHERE f.job.id = :jobId
+        """)
+    int deleteByJobId(@Param("jobId") UUID jobId);
 
 }

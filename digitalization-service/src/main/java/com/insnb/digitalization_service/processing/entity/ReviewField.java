@@ -1,7 +1,7 @@
 package com.insnb.digitalization_service.processing.entity;
 
 
-import com.insnb.digitalization_service.ocr.entity.FieldExtracted;
+import com.insnb.digitalization_service.ai.entity.FieldExtracted;
 import jakarta.persistence.*;
 import lombok.*;
 

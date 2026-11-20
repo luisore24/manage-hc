@@ -56,74 +56,84 @@ public class OCRIntegrationServiceImpl implements IOCRIntegrationService {
     @Override
     public void processBatch(UUID batchId) {
 
-        // 1. Consultar el lote
-        BatchProcess batch = batchProcessService.findById(batchId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Batch not found: " + batchId
-                ));
+        // 1. Reclamar el lote atómicamente.
+        boolean claimed = batchProcessService.claimBatch(batchId);
 
-        if (!"PENDING".equals(batch.getStatus())) {
-            throw new IllegalStateException(
-                    "Batch is not in PENDING status"
+        if (!claimed) {
+            log.info(
+                    "Batch was not claimed because it is no longer pending. Batch ID: {}",
+                    batchId
             );
+            return;
         }
 
-        JobProcess job = batch.getJob();
-
-        if (job == null) {
-            throw new IllegalStateException(
-                    "Batch does not have an associated job"
-            );
-        }
-
-        MedicalDocument document = job.getMedicalDocument();
-
-        if (document == null) {
-            throw new IllegalStateException(
-                    "Job does not have an associated document"
-            );
-        }
-
-        String pdfPath = document.getProcessPath();
-
-        if (pdfPath == null || pdfPath.isBlank()) {
-            pdfPath = document.getSourcePath();
-        }
-
-        if (pdfPath == null || pdfPath.isBlank()) {
-            throw new IllegalStateException(
-                    "Document does not have a valid PDF path"
-            );
-        }
-
-        Path pdfFile = Path.of(pdfPath);
-
-        if (!Files.isRegularFile(pdfFile)) {
-            throw new IllegalStateException(
-                    "PDF file does not exist: " + pdfPath
-            );
-        }
-
-        String requestId = UUID.randomUUID().toString();
-
-        ExecutionProcess execution = executionProcessService
-                .createExecution(batch, requestId);
+        BatchProcess batch = null;
+        JobProcess job = null;
+        ExecutionProcess execution = null;
 
         try {
 
-            // 1. Iniciar ejecución
+            // 2. Recuperar el lote actualizado.
+            batch = batchProcessService.findById(batchId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Batch not found after claiming: " + batchId
+                    ));
+
+            // 3. Obtener trabajo y documento.
+            job = batch.getJob();
+
+            if (job == null) {
+                throw new IllegalStateException(
+                        "Batch does not have an associated job"
+                );
+            }
+
+            MedicalDocument document = job.getMedicalDocument();
+
+            if (document == null) {
+                throw new IllegalStateException(
+                        "Job does not have an associated document"
+                );
+            }
+
+            // 4. Validar ubicación del PDF.
+            String pdfPath = document.getProcessPath();
+
+            if (pdfPath == null || pdfPath.isBlank()) {
+                pdfPath = document.getSourcePath();
+            }
+
+            if (pdfPath == null || pdfPath.isBlank()) {
+                throw new IllegalStateException(
+                        "Document does not have a valid PDF path"
+                );
+            }
+
+            Path pdfFile = Path.of(pdfPath);
+
+            if (!Files.isRegularFile(pdfFile)) {
+                throw new IllegalStateException(
+                        "PDF file does not exist: " + pdfPath
+                );
+            }
+
+            // 5. Crear ejecución.
+            String requestId = UUID.randomUUID().toString();
+
+            execution = executionProcessService.createExecution(
+                    batch,
+                    requestId
+            );
+
+            // 6. Iniciar ejecución.
             executionProcessService.startExecution(
                     execution.getId(),
                     workerId
             );
 
-            // 2. Actualizar lote
-            batch.setStatus("PROCESSING");
-            batch.setBeginDate(Instant.now());
-            batchProcessService.save(batch);
-
-            // 3. Actualizar trabajo
+            // 7. Actualizar estado del trabajo.
             if (!"PROCESSING".equals(job.getStatus())) {
+
                 job.setStatus("PROCESSING");
 
                 if (job.getBeginDate() == null) {
@@ -133,7 +143,7 @@ public class OCRIntegrationServiceImpl implements IOCRIntegrationService {
                 jobProcessService.save(job);
             }
 
-            // 4. Convertir PDF y enviar imágenes a Python OCR
+            // 8. Convertir PDF y enviar imágenes a Python OCR.
             BatchOCRResponseDTO response;
 
             try (BatchGenerateImage generatedImages =
@@ -172,7 +182,7 @@ public class OCRIntegrationServiceImpl implements IOCRIntegrationService {
 
             // Las imágenes temporales ya fueron cerradas y eliminadas.
 
-            // 5. Validar respuesta de Python
+            // 9. Validar respuesta de Python.
             if (response == null) {
                 throw new IllegalStateException(
                         "Python OCR returned an empty response"
@@ -190,23 +200,27 @@ public class OCRIntegrationServiceImpl implements IOCRIntegrationService {
 
             validateOCRResponse(response, batch);
 
-
-
-            // 6. Convertir respuesta a resultados OCR
+            // 10. Convertir respuesta a resultados OCR.
             List<ResultPageOCR> results = mapOCRPages(
                     response,
                     execution
             );
 
-            log.info("Resultados OCR construidos: {}", results.size());
+            log.info(
+                    "Resultados OCR construidos: {}",
+                    results.size()
+            );
 
-            // 7. Persistir resultados
+            // 11. Persistir resultados.
             List<ResultPageOCR> savedResults =
                     resultPageOCRService.saveAll(results);
 
-            log.info("Resultados OCR enviados al repositorio: {}", savedResults.size());
+            log.info(
+                    "Resultados OCR enviados al repositorio: {}",
+                    savedResults.size()
+            );
 
-            // 8. Registrar incidencias de páginas fallidas
+            // 12. Registrar incidencias de páginas fallidas.
             registerPageIncidents(
                     response,
                     job,
@@ -214,24 +228,55 @@ public class OCRIntegrationServiceImpl implements IOCRIntegrationService {
                     execution
             );
 
-            // 9. Finalizar ejecución y lote
+            // 13. Finalizar ejecución y lote.
             finalizeBatch(
                     response,
                     batch,
                     execution
             );
 
+
+            // 14. Consolidar estado global del trabajo
+            try {
+
+                jobProcessService.finalizeOCRJob(
+                        job.getId()
+                );
+
+            } catch (Exception jobException) {
+
+                log.error(
+                        "OCR batch completed, but job finalization failed. Job ID: {}, Batch ID: {}",
+                        job.getId(),
+                        batch.getId(),
+                        jobException
+                );
+            }
+
         } catch (Exception exception) {
 
-            handleBatchFailure(
-                    batch,
-                    job,
-                    execution,
-                    exception
-            );
+            // 14. Gestionar fallo del procesamiento.
+            try {
+                handleBatchFailure(
+                        batchId,
+                        batch,
+                        job,
+                        execution,
+                        exception
+                );
 
+            } catch (Exception handlingException) {
+
+                log.error(
+                        "Failed to handle batch failure. Batch ID: {}",
+                        batchId,
+                        handlingException
+                );
+            }
+
+            // 15. Propagar excepción hacia RabbitMQ.
             throw new RuntimeException(
-                    "Error processing batch: " + batch.getId(),
+                    "Error processing batch: " + batchId,
                     exception
             );
         }
@@ -241,6 +286,15 @@ public class OCRIntegrationServiceImpl implements IOCRIntegrationService {
             BatchOCRResponseDTO response,
             ExecutionProcess execution
     ) {
+
+        if (response == null
+                || response.getPages() == null
+                || response.getPages().isEmpty()) {
+
+            throw new IllegalStateException(
+                    "OCR response does not contain pages"
+            );
+        }
 
         List<ResultPageOCR> results = new ArrayList<>();
 
@@ -356,42 +410,74 @@ public class OCRIntegrationServiceImpl implements IOCRIntegrationService {
             ExecutionProcess execution
     ) {
 
-        boolean hasSuccessfulPages = response.getPages().stream()
-                .anyMatch(page ->
+        long completedPages = response.getPages().stream()
+                .filter(page ->
                         "COMPLETED".equalsIgnoreCase(page.getStatus())
-                );
+                )
+                .count();
+
+        long failedPages = response.getPages().stream()
+                .filter(page ->
+                        "FAILED".equalsIgnoreCase(page.getStatus())
+                )
+                .count();
 
         Instant endDate = Instant.now();
 
-        if (hasSuccessfulPages) {
+        // 1. Determinar el estado de la ejecución.
+        if (completedPages > 0) {
 
-            // Finalizar ejecución correctamente
             executionProcessService.completeExecution(execution.getId());
-
-            // Finalizar lote correctamente
-            batch.setStatus("COMPLETED");
 
         } else {
 
-            // Finalizar ejecución con error
             executionProcessService.failExecution(
                     execution.getId(),
                     "Todas las páginas del lote fallaron durante el procesamiento OCR"
             );
-
-            // Finalizar lote con error
-            batch.setStatus("FAILED");
         }
 
+        // 2. Determinar el estado del lote.
+        if (completedPages == batch.getCountPage()) {
+
+            batch.setStatus("COMPLETED");
+
+        } else if (completedPages > 0 && failedPages > 0) {
+
+            batch.setStatus("PARTIAL");
+
+        } else if (failedPages == batch.getCountPage()) {
+
+            batch.setStatus("FAILED");
+
+        } else {
+
+            throw new IllegalStateException(
+                    "Unexpected page count when finalizing batch"
+            );
+        }
+
+        // 3. Registrar fecha de finalización.
         batch.setEndDate(endDate);
 
         batchProcessService.save(batch);
+
+        // 4. Consolidar el estado global del trabajo.
+        jobProcessService.finalizeOCRJob(
+                batch.getJob().getId()
+        );
     }
 
     private void validateOCRResponse(
             BatchOCRResponseDTO response,
             BatchProcess batch
     ) {
+
+        if (response == null || batch == null) {
+            throw new IllegalArgumentException(
+                    "OCR response and batch must not be null"
+            );
+        }
 
         if (response.getPages() == null) {
             throw new IllegalStateException(
@@ -496,6 +582,7 @@ public class OCRIntegrationServiceImpl implements IOCRIntegrationService {
     }
 
     private void handleBatchFailure(
+            UUID batchId,
             BatchProcess batch,
             JobProcess job,
             ExecutionProcess execution,
@@ -508,36 +595,134 @@ public class OCRIntegrationServiceImpl implements IOCRIntegrationService {
                 ? exception.getMessage()
                 : "Error desconocido durante el procesamiento del lote";
 
-        // 1. Validar entidades necesarias
-        if (job == null || batch == null || execution == null) {
-            throw new IllegalStateException(
-                    "Cannot register batch incident: required entities are missing"
+
+        // 1. Recuperar el lote si no está disponible
+        if (batch == null) {
+
+            try {
+
+                batch = batchProcessService.findById(batchId)
+                        .orElse(null);
+
+            } catch (Exception recoveryException) {
+
+                log.error(
+                        "Could not recover batch during failure handling. Batch ID: {}",
+                        batchId,
+                        recoveryException
+                );
+            }
+        }
+
+
+        // 2. Recuperar el trabajo desde el lote
+        if (batch != null && job == null) {
+
+            job = batch.getJob();
+        }
+
+
+        // 3. Verificar que podamos continuar
+        if (batch == null) {
+
+            log.error(
+                    "Cannot recover batch to handle processing failure. Batch ID: {}",
+                    batchId,
+                    exception
+            );
+
+            return;
+        }
+
+
+        // 4. Marcar la ejecución como fallida si sigue activa
+        if (execution != null) {
+
+            try {
+
+                executionProcessService.findById(execution.getId())
+                        .ifPresent(currentExecution -> {
+
+                            if ("PENDING".equals(currentExecution.getStatus())
+                                    || "PROCESSING".equals(currentExecution.getStatus())) {
+
+                                executionProcessService.failExecution(
+                                        currentExecution.getId(),
+                                        errorMessage
+                                );
+                            }
+                        });
+
+            } catch (Exception executionException) {
+
+                log.error(
+                        "Could not update execution status. Execution ID: {}",
+                        execution.getId(),
+                        executionException
+                );
+            }
+        }
+
+
+        // 5. Marcar el lote como fallido si sigue procesándose
+        if ("PROCESSING".equals(batch.getStatus())) {
+
+            try {
+
+                batch.setStatus("FAILED");
+                batch.setEndDate(endDate);
+
+                batchProcessService.save(batch);
+
+            } catch (Exception batchException) {
+
+                log.error(
+                        "Could not update batch status to FAILED. Batch ID: {}",
+                        batchId,
+                        batchException
+                );
+            }
+        }
+
+
+        // 6. Intentar finalizar el trabajo
+        if (job != null) {
+
+            try {
+
+                jobProcessService.finalizeOCRJob(job.getId());
+
+            } catch (Exception jobException) {
+
+                log.error(
+                        "Could not finalize job after batch failure. Job ID: {}",
+                        job.getId(),
+                        jobException
+                );
+            }
+
+        } else {
+
+            log.error(
+                    "Cannot finalize job because its reference is missing. Batch ID: {}",
+                    batchId
             );
         }
 
-        // 2. Marcar la ejecución como fallida si sigue procesándose
-        executionProcessService.findById(execution.getId())
-                .ifPresent(currentExecution -> {
 
-                    if ("PROCESSING".equals(currentExecution.getStatus())) {
+        // 7. Registrar la incidencia
+        if (job == null) {
 
-                        executionProcessService.failExecution(
-                                currentExecution.getId(),
-                                errorMessage
-                        );
-                    }
-                });
+            log.error(
+                    "Cannot register batch incident because job reference is missing. Batch ID: {}",
+                    batchId,
+                    exception
+            );
 
-        // 3. Marcar el lote como fallido si sigue procesándose
-        if ("PROCESSING".equals(batch.getStatus())) {
-
-            batch.setStatus("FAILED");
-            batch.setEndDate(endDate);
-
-            batchProcessService.save(batch);
+            return;
         }
 
-        // 4. Registrar incidencia general del lote
+
         IncidentProcess incident = new IncidentProcess();
 
         incident.setJobProcess(job);
@@ -562,7 +747,20 @@ public class OCRIntegrationServiceImpl implements IOCRIntegrationService {
         incident.setRetryable(true);
         incident.setSolved(false);
 
-        incidentProcessService.registerIncident(incident);
+
+        // 8. Registrar la incidencia
+        try {
+
+            incidentProcessService.registerIncident(incident);
+
+        } catch (Exception incidentException) {
+
+            log.error(
+                    "Could not register batch processing incident. Batch ID: {}",
+                    batchId,
+                    incidentException
+            );
+        }
     }
 
 }
