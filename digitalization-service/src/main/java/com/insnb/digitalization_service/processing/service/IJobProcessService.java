@@ -1,5 +1,6 @@
 package com.insnb.digitalization_service.processing.service;
 
+import com.insnb.digitalization_service.processing.entity.JobProcess;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -19,5 +20,7 @@ public interface IJobProcessService<T> {
     public T save(T jobProcess);
 
     public void finalizeOCRJob(UUID jobId);
+
+    public Optional<JobProcess> findWithMedicalDocumentById(UUID id);
 
 }

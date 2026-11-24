@@ -13,4 +13,6 @@ public interface IMedicalDocumentService<T> {
     public List<T> findByHashSha256(String hashSha256);
 
     public T save(T document);
+
+    public void updateProcessPath(UUID documentId, String processPath);
 }

@@ -3,6 +3,8 @@ package com.insnb.digitalization_service.document.service.impl;
 import com.insnb.digitalization_service.document.entity.MedicalDocument;
 import com.insnb.digitalization_service.document.repository.MedicalDocumentRepository;
 import com.insnb.digitalization_service.document.service.IMedicalDocumentService;
+import jakarta.persistence.EntityNotFoundException;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -39,5 +41,17 @@ public class MedicalDocumentService implements IMedicalDocumentService<MedicalDo
     @Transactional
     public MedicalDocument save(MedicalDocument document) {
         return medicalDocumentRepository.save(document);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void updateProcessPath(UUID documentId, String processPath) {
+        MedicalDocument document = medicalDocumentRepository.findById(documentId)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Medical document not found: " + documentId
+                ));
+
+        document.setProcessPath(processPath);
+        medicalDocumentRepository.save(document);
     }
 }

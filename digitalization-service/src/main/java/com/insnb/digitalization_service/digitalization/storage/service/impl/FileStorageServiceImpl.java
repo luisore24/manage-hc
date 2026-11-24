@@ -105,5 +105,35 @@ public class FileStorageServiceImpl implements IFileStorageService {
         return destination;
     }
 
+    @Override
+    public Path getProcessedFile(String processPath) throws IOException {
+
+        if (processPath == null || processPath.isBlank()) {
+            throw new IllegalArgumentException("Processed file path cannot be empty");
+        }
+
+        Path processedDirectory = Path.of(
+                storageProperties.getProcessedDirectory()
+        ).toAbsolutePath().normalize();
+
+        Path filePath = Path.of(processPath)
+                .toAbsolutePath()
+                .normalize();
+
+        if (!filePath.startsWith(processedDirectory)) {
+            throw new SecurityException("File is outside the processed directory");
+        }
+
+        if (!Files.exists(filePath) || !Files.isRegularFile(filePath)) {
+            throw new IOException("Processed file does not exist");
+        }
+
+        if (!filePath.getFileName().toString().toLowerCase().endsWith(".pdf")) {
+            throw new IOException("File is not a PDF");
+        }
+
+        return filePath;
+    }
+
 
 }

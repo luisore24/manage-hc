@@ -59,8 +59,8 @@ ocr:
 ai:
   ollama:
     base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
-    connect-timeout: ${OLLAMA_CONNECT_TIMEOUT:10s}
-    read-timeout: ${OLLAMA_READ_TIMEOUT:300s}
+    connect-timeout: ${OLLAMA_CONNECT_TIMEOUT:20s}
+    read-timeout: ${OLLAMA_READ_TIMEOUT:600s}
 
     model:
       name: ${OLLAMA_MODEL:qwen3:4b-instruct-2507-q4_K_M}
@@ -84,6 +84,13 @@ app:
     source-directory: ${STORAGE_SOURCE_DIRECTORY:./storage/source/originales}
     processed-directory: ${STORAGE_PROCESSED_DIRECTORY:./storage/processed/historias-clinicas}
     temporary-directory: ${STORAGE_TEMPORARY_DIRECTORY:./storage/temporary}
+
+
+integration:
+  etapa2:
+    base-url: ${ETAPA2_BASE_URL:http://localhost:8080}
+    connect-timeout: ${ETAPA2_CONNECT_TIMEOUT:20s}
+    read-timeout: ${ETAPA2_READ_TIMEOUT:60s}
 
 logging:
   level:

@@ -2,6 +2,7 @@ package com.insnb.digitalization_service.monitoring.dto.response;
 
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -28,4 +29,6 @@ public class DocumentMonitoringResponse {
     private String ocrStatus;
 
     private String aiStatus;
+
+    private BigDecimal aiConfidence;
 }
