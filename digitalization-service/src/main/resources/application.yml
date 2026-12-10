@@ -89,6 +89,13 @@ app:
   stage2:
     base-url: ${STAGE2_BASE_URL:http://localhost:8080}
 
+
+integration:
+  etapa2:
+    base-url: ${ETAPA2_BASE_URL:http://localhost:8080}
+    connect-timeout: ${ETAPA2_CONNECT_TIMEOUT:20s}
+    read-timeout: ${ETAPA2_READ_TIMEOUT:60s}
+
 logging:
   level:
     org.hibernate.SQL: WARN
