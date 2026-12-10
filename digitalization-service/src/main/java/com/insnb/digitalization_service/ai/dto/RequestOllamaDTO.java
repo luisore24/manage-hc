@@ -1,5 +1,6 @@
 package com.insnb.digitalization_service.ai.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
 
 import java.util.Map;
@@ -18,6 +19,11 @@ public class RequestOllamaDTO {
     private String format;
 
     private boolean stream = false;
+
+    private Boolean think;
+
+    @JsonProperty("keep_alive")
+    private String keepAlive;
 
     private Map<String, Object> options;
 

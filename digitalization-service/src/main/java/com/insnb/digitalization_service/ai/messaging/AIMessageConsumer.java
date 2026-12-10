@@ -22,8 +22,8 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
+import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -184,6 +184,8 @@ public class AIMessageConsumer {
                     aiProcess.getId()
             );
 
+            // The extracted data will be validated and persisted
+
             // 10. Validate the extracted patient data.
             aiExtractionValidator.validate(extractedData);
 
@@ -230,30 +232,20 @@ public class AIMessageConsumer {
             ExtractedFieldDTO field
     ) {
 
-        boolean hasValue = field != null
-                && field.getValue() != null
-                && !field.getValue().isBlank();
-
-        BigDecimal confidence = BigDecimal.ZERO;
-
-        if (hasValue) {
-            if (field.getConfidence() == null) {
-                throw new IllegalArgumentException(
-                        "Confidence is required for extracted field: " + fieldName
-                );
-            }
-
-            confidence = BigDecimal.valueOf(field.getConfidence());
+        if (field == null
+                || field.getValue() == null
+                || field.getValue().isBlank()) {
+            return null;
         }
 
         return FieldExtracted.builder()
                 .job(job)
                 .resultPageOCR(firstPage)
                 .fieldName(fieldName)
-                .originalValue(hasValue ? field.getValue() : null)
-                .normalizedValue(hasValue ? field.getValue() : null)
-                .confidence(confidence)
-                .pageNumber(hasValue ? firstPage.getPageNumber() : null)
+                .originalValue(field.getValue())
+                .normalizedValue(field.getValue())
+                .confidence(BigDecimal.valueOf(field.getConfidence()))
+                .pageNumber(firstPage.getPageNumber())
                 .build();
     }
 
@@ -268,19 +260,20 @@ public class AIMessageConsumer {
         addField(fields, job, firstPage, "nombres", extractedData.getNombres());
         addField(fields, job, firstPage, "apellidos", extractedData.getApellidos());
         addField(fields, job, firstPage, "anioNacimiento", extractedData.getAnioNacimiento());
-        addField(fields, job, firstPage, "fechaNacimiento", extractedData.getFechaNacimiento());
-        addField(fields, job, firstPage, "edad", extractedData.getEdad());
-        addField(fields, job, firstPage, "fechaReferenciaEdad", extractedData.getFechaReferenciaEdad());
-        addField(fields, job, firstPage, "tipoDocumento", extractedData.getTipoDocumento());
         addField(fields, job, firstPage, "numeroDocumento", extractedData.getNumeroDocumento());
         addField(fields, job, firstPage, "numeroHistoriaClinica", extractedData.getNumeroHistoriaClinica());
+
+        if (fields.isEmpty()) {
+            throw new IllegalStateException(
+                    "No valid fields were available for persistence"
+            );
+        }
 
         fieldExtractedService.replaceByJob(job.getId(), fields);
 
         log.info(
-                "AI extracted fields persisted successfully. JobId: {}, Expected fields: {}, Persisted fields: {}",
+                "AI extracted fields persisted successfully. JobId: {}, Fields: {}",
                 job.getId(),
-                9,
                 fields.size()
         );
     }
@@ -296,6 +289,11 @@ public class AIMessageConsumer {
         FieldExtracted extractedField =
                 buildExtractedField(job, firstPage, fieldName, field);
 
-        fields.add(extractedField);
+        if (extractedField != null) {
+            fields.add(extractedField);
+        }
     }
+
+
+
 }

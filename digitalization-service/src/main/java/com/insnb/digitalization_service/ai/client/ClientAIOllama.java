@@ -29,6 +29,12 @@ public class ClientAIOllama {
     @Value("${ai.ollama.model.num-predict}")
     private int numPredict;
 
+    @Value("${ai.ollama.model.keep-alive:30m}")
+    private String keepAlive;
+
+    @Value("${ai.ollama.model.think:false}")
+    private boolean think;
+
     public ClientAIOllama(
             @Qualifier("aiRestClient") RestClient restClient) {
         this.restClient = restClient;
@@ -46,6 +52,8 @@ public class ClientAIOllama {
         request.setOptions(options);
         request.setStream(false);
         request.setFormat("json");
+        request.setThink(think);
+        request.setKeepAlive(keepAlive);
 
         return restClient.post()
                 .uri("/api/generate")

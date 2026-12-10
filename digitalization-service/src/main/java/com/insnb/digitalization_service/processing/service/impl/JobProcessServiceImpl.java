@@ -7,7 +7,6 @@ import com.insnb.digitalization_service.processing.repository.BatchProcessReposi
 import com.insnb.digitalization_service.processing.repository.JobProcessRepository;
 import com.insnb.digitalization_service.processing.service.IJobProcessService;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -137,14 +136,4 @@ public class JobProcessServiceImpl implements IJobProcessService<JobProcess> {
             eventPublisher.publishEvent(new OCRJobCompletedEvent(jobId));
         }
     }
-
-    @Override
-    @Transactional(
-            propagation = Propagation.REQUIRES_NEW,
-            readOnly = true
-    )
-    public Optional<JobProcess> findWithMedicalDocumentById(UUID id) {
-        return jobProcessRepository.findWithMedicalDocumentById(id);
-    }
-
 }

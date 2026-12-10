@@ -14,5 +14,5 @@ public interface IMedicalDocumentService<T> {
 
     public T save(T document);
 
-    public void updateProcessPath(UUID documentId, String processPath);
+    public boolean deleteCompletely(UUID id);
 }

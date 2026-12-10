@@ -21,6 +21,4 @@ public interface IJobProcessService<T> {
 
     public void finalizeOCRJob(UUID jobId);
 
-    public Optional<JobProcess> findWithMedicalDocumentById(UUID id);
-
 }

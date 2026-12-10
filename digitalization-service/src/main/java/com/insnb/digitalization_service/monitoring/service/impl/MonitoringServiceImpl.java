@@ -2,7 +2,6 @@ package com.insnb.digitalization_service.monitoring.service.impl;
 
 import com.insnb.digitalization_service.ai.entity.AIProcess;
 import com.insnb.digitalization_service.ai.repository.AIProcessRepository;
-import com.insnb.digitalization_service.ai.repository.FieldExtractedRepository;
 import com.insnb.digitalization_service.document.entity.MedicalDocument;
 import com.insnb.digitalization_service.document.repository.MedicalDocumentRepository;
 import com.insnb.digitalization_service.monitoring.dto.response.*;
@@ -23,8 +22,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -40,7 +37,6 @@ public class MonitoringServiceImpl implements IMonitoringService {
     private final BatchProcessRepository batchProcessRepository;
     private final AIProcessRepository aiProcessRepository;
     private final ExecutionProcessRepository executionProcessRepository;
-    private final FieldExtractedRepository fieldExtractedRepository;
 
     @Override
     public DashboardResponse getDashboard() {
@@ -167,11 +163,7 @@ public class MonitoringServiceImpl implements IMonitoringService {
                         (first, second) -> first
                 ));
 
-        // 6. Consultar confianza promedio de IA por trabajo.
-        Map<UUID, BigDecimal> confidenceByJob =
-                getAverageConfidenceByJobIds(jobIds);
-
-        // 7. Construir el DTO de cada documento.
+        // 6. Construir el DTO de cada documento.
         return documents.map(document -> {
 
             UUID documentId = document.getId();
@@ -214,10 +206,6 @@ public class MonitoringServiceImpl implements IMonitoringService {
                     ? "NOT_STARTED"
                     : normalizeStatus(aiProcess.getStatus());
 
-            BigDecimal aiConfidence = "COMPLETED".equals(aiStatus)
-                    ? confidenceByJob.get(jobId)
-                    : null;
-
             String currentStatus = calculateCurrentStatus(
                     currentJob,
                     ocrStatus,
@@ -234,7 +222,6 @@ public class MonitoringServiceImpl implements IMonitoringService {
                     .currentStatus(currentStatus)
                     .ocrStatus(ocrStatus)
                     .aiStatus(aiStatus)
-                    .aiConfidence(aiConfidence)
                     .build();
         });
     }
@@ -361,10 +348,6 @@ public class MonitoringServiceImpl implements IMonitoringService {
                 .map(JobProcess::getId)
                 .toList();
 
-        // Obtener confianza promedio de IA por trabajo.
-        Map<UUID, BigDecimal> confidenceByJob =
-                getAverageConfidenceByJobIds(jobIds);
-
         // 4. Obtener todos los lotes de esos trabajos
         List<BatchProcess> batches =
                 batchProcessRepository.findByJob_IdIn(jobIds);
@@ -445,10 +428,6 @@ public class MonitoringServiceImpl implements IMonitoringService {
 
                     String aiStatus = resolveAIStatus(jobAIProcesses);
 
-                    BigDecimal aiConfidence = "COMPLETED".equals(aiStatus)
-                            ? confidenceByJob.get(job.getId())
-                            : null;
-
                     return JobDetailResponse.builder()
                             .id(job.getId())
                             .source(toText(job.getSource()))
@@ -460,7 +439,6 @@ public class MonitoringServiceImpl implements IMonitoringService {
                             .beginDate(toText(job.getBeginDate()))
                             .endDate(toText(job.getEndDate()))
                             .aiStatus(aiStatus)
-                            .aiConfidence(aiConfidence)
                             .batches(batchResponses)
                             .build();
                 })
@@ -644,24 +622,6 @@ public class MonitoringServiceImpl implements IMonitoringService {
         }
 
         return errors;
-    }
-
-    private Map<UUID, BigDecimal> getAverageConfidenceByJobIds(
-            Collection<UUID> jobIds
-    ) {
-
-        if (jobIds == null || jobIds.isEmpty()) {
-            return Collections.emptyMap();
-        }
-
-        return fieldExtractedRepository
-                .findAverageConfidenceByJobIds(jobIds)
-                .stream()
-                .collect(Collectors.toMap(
-                        FieldExtractedRepository.JobConfidenceProjection::getJobId,
-                        projection -> projection.getAverageConfidence()
-                                .setScale(4, RoundingMode.HALF_UP)
-                ));
     }
 
 

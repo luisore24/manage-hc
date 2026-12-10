@@ -45,7 +45,4 @@ public interface JobProcessRepository extends JpaRepository<JobProcess, UUID> {
             UUID documentId
     );
 
-    @EntityGraph(attributePaths = "medicalDocument")
-    Optional<JobProcess> findWithMedicalDocumentById(UUID id);
-
 }

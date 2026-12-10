@@ -12,6 +12,4 @@ public interface IFileStorageService {
 
     Path copyToProcessed(Path sourceFile, UUID documentId) throws IOException;
 
-    Path getProcessedFile(String processPath) throws IOException;
-
 }
