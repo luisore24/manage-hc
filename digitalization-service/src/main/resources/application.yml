@@ -3,9 +3,9 @@ spring:
     name: digitization-service
 
   datasource:
-    url: jdbc:postgresql://localhost:5433/insnb_digitalization
+    url: jdbc:postgresql://localhost:5432/insnb_digitalization
     username: postgres
-    password: root
+    password: postgres
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -54,7 +54,7 @@ ocr:
     read-timeout: 300s
 
   conversion:
-    dpi: 200
+    dpi: ${OCR_CONVERSION_DPI:150}
     temp-directory: ${OCR_TEMP_DIRECTORY:${java.io.tmpdir}/insnb-ocr}
 ai:
   ollama:
@@ -65,8 +65,10 @@ ai:
     model:
       name: ${OLLAMA_MODEL:qwen3:4b-instruct-2507-q4_K_M}
       temperature: ${OLLAMA_TEMPERATURE:0.1}
-      num-ctx: ${OLLAMA_NUM_CTX:4096}
+      num-ctx: ${OLLAMA_NUM_CTX:2048}
       num-predict: ${OLLAMA_NUM_PREDICT:300}
+      keep-alive: ${OLLAMA_KEEP_ALIVE:30m}
+      think: ${OLLAMA_THINK:false}
 
 digitalization:
   worker-id: ${DIGITALIZATION_WORKER_ID:local-worker}
@@ -84,8 +86,10 @@ app:
     source-directory: ${STORAGE_SOURCE_DIRECTORY:./storage/source/originales}
     processed-directory: ${STORAGE_PROCESSED_DIRECTORY:./storage/processed/historias-clinicas}
     temporary-directory: ${STORAGE_TEMPORARY_DIRECTORY:./storage/temporary}
+  stage2:
+    base-url: ${STAGE2_BASE_URL:http://localhost:8080}
 
 logging:
   level:
-    org.hibernate.SQL: DEBUG
-    org.hibernate.orm.jdbc.bind: TRACE
+    org.hibernate.SQL: WARN
+    org.hibernate.orm.jdbc.bind: WARN

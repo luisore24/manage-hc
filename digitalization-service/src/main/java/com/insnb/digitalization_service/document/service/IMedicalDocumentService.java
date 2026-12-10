@@ -13,4 +13,6 @@ public interface IMedicalDocumentService<T> {
     public List<T> findByHashSha256(String hashSha256);
 
     public T save(T document);
+
+    public boolean deleteCompletely(UUID id);
 }
